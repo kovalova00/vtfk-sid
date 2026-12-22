@@ -31,6 +31,20 @@ docker exec "$NAME" bash -c '
   ip -V
 '
 
+docker network create mission-net >/dev/null 2>&1 || true
+docker volume create mission-logs >/dev/null 2>&1 || true
+
+docker rm -f agent storage 2>/dev/null || true
+
+# storage: HTTP-сервер, який віддає вміст тому /data
+docker run -d --name storage --network mission-net \
+  -v mission-logs:/data python:3.12-slim \
+  sh -c "cd /data && python3 -m http.server 8000"
+
+# agent: просто спить, з тим самим томом
+docker run -d --name agent --network mission-net \
+  -v mission-logs:/data python:3.12-slim sleep infinity
+
 echo ""
 echo "Контейнер $NAME працює. Порт $HOST_PORT -> 80."
 echo "Перевірка з хоста: curl -i http://localhost:${HOST_PORT}/"
